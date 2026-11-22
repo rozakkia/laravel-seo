@@ -1,0 +1,53 @@
+{
+    "name": "rozakkia/laravel-seo",
+    "description": "Ready-made meta tags and an automatic, customizable sitemap for Laravel.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Rozak Ilham Aditya",
+            "email": "rozakilhamaditya@gmail.com"
+        }
+    ],
+    "require": {
+        "php": "^8.3",
+        "illuminate/cache": "^11.0|^12.0|^13.0",
+        "illuminate/database": "^11.0|^12.0|^13.0",
+        "illuminate/routing": "^11.0|^12.0|^13.0",
+        "illuminate/support": "^11.0|^12.0|^13.0",
+        "illuminate/view": "^11.0|^12.0|^13.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^9.0|^10.0|^11.0",
+        "pestphp/pest": "^3.0|^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Rozakkia\\Seo\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Rozakkia\\Seo\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.1.x-dev"
+        },
+        "laravel": {
+            "providers": [
+                "Rozakkia\\Seo\\SeoServiceProvider"
+            ],
+            "aliases": {
+                "Seo": "Rozakkia\\Seo\\Facades\\Seo",
+                "Sitemap": "Rozakkia\\Seo\\Facades\\Sitemap"
+            }
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    }
+}
