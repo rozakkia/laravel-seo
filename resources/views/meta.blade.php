@@ -3,6 +3,9 @@
 <meta name="description" content="{{ $metaDescription }}">
 @endif
 <link rel="canonical" href="{{ $canonicalUrl }}">
+@foreach ($alternates as $hreflang => $alternateUrl)
+<link rel="alternate" hreflang="{{ $hreflang }}" href="{{ $alternateUrl }}">
+@endforeach
 @if ($metaRobots)
 <meta name="robots" content="{{ $metaRobots }}">
 @endif
@@ -11,6 +14,9 @@
 <meta property="og:title" content="{{ $ogTitle }}">
 <meta property="og:url" content="{{ $canonicalUrl }}">
 <meta property="og:locale" content="{{ $ogLocale }}">
+@foreach ($ogLocaleAlternates as $alternateLocale)
+<meta property="og:locale:alternate" content="{{ $alternateLocale }}">
+@endforeach
 @if ($metaDescription)
 <meta property="og:description" content="{{ $metaDescription }}">
 @endif

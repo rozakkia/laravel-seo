@@ -11,7 +11,9 @@ use Illuminate\Routing\RedirectController;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Rozakkia\Seo\Contracts\LocalizedSitemapable;
 use Rozakkia\Seo\Contracts\Sitemapable;
+use Rozakkia\Seo\Support\Alternates;
 use Throwable;
 
 /**
@@ -51,8 +53,8 @@ class SitemapManager
      */
     public function model(string $class, ?Closure $query = null): static
     {
-        if (! is_subclass_of($class, Model::class) || ! is_subclass_of($class, Sitemapable::class)) {
-            throw new InvalidArgumentException("[{$class}] must be an Eloquent model implementing ".Sitemapable::class.'.');
+        if (! is_subclass_of($class, Model::class) || (! is_subclass_of($class, Sitemapable::class) && ! is_subclass_of($class, LocalizedSitemapable::class))) {
+            throw new InvalidArgumentException("[{$class}] must be an Eloquent model implementing ".Sitemapable::class.' or '.LocalizedSitemapable::class.'.');
         }
 
         if (! array_key_exists($class, $this->models)) {
@@ -109,7 +111,11 @@ class SitemapManager
 
             $seen[$url] = true;
 
-            yield $url === $entry->url ? $entry : new Entry($url, $entry->lastmod, $entry->priority, $entry->changefreq);
+            $alternates = array_map(fn (string $alternate): string => $this->absolute($alternate), $entry->alternates);
+
+            yield $url === $entry->url && $alternates === $entry->alternates
+                ? $entry
+                : new Entry($url, $entry->lastmod, $entry->priority, $entry->changefreq, $alternates);
         }
     }
 
@@ -131,26 +137,74 @@ class SitemapManager
 
             foreach (($query ? $query($builder) ?? $builder : $builder)->lazy() as $model) {
                 $updatedAt = $model->usesTimestamps() ? $model->getAttribute($model->getUpdatedAtColumn()) : null;
+                $lastmod = $updatedAt instanceof DateTimeInterface ? $updatedAt : null;
 
-                yield new Entry($model->sitemapUrl(), $updatedAt instanceof DateTimeInterface ? $updatedAt : null);
+                if ($model instanceof LocalizedSitemapable) {
+                    yield from $this->localized($this->withDefault($model->sitemapUrls()), $lastmod);
+                } else {
+                    yield new Entry($model->sitemapUrl(), $lastmod);
+                }
             }
         }
 
         if (config('seo.sitemap.routes')) {
             foreach (app('router')->getRoutes() as $route) {
-                if ($this->listable($route)) {
+                if (! $this->listable($route)) {
+                    continue;
+                }
+
+                if ($route->parameterNames() === []) {
                     yield new Entry($route->uri());
+                } else {
+                    yield from $this->localized(Alternates::forRoute($route));
                 }
             }
         }
     }
 
+    /**
+     * One entry per language version, each carrying every version as alternates.
+     *
+     * @param  array<string, string>  $alternates  hreflang code => URL, may include "x-default"
+     * @return iterable<int, Entry>
+     */
+    protected function localized(array $alternates, ?DateTimeInterface $lastmod = null): iterable
+    {
+        foreach ($alternates as $code => $url) {
+            if ($code !== 'x-default') {
+                yield new Entry($url, $lastmod, alternates: $alternates);
+            }
+        }
+    }
+
+    /**
+     * Add "x-default" pointing at the config('locale.default') version, when present.
+     *
+     * @param  array<string, string>  $urls
+     * @return array<string, string>
+     */
+    protected function withDefault(array $urls): array
+    {
+        // Locale codes use "_" (zh_CN); hreflang needs "-" (zh-CN).
+        $urls = collect($urls)->mapWithKeys(fn (string $url, string $code): array => [str_replace('_', '-', $code) => $url])->all();
+        $default = str_replace('_', '-', (string) config('locale.default'));
+
+        return isset($urls[$default]) ? [...$urls, 'x-default' => $urls[$default]] : $urls;
+    }
+
+    /**
+     * Routes without parameters, or with only {locale} when locales are configured.
+     */
     protected function listable(Route $route): bool
     {
+        $parameters = $route->parameterNames();
+
         if (! in_array('GET', $route->methods(), true)
-            || $route->parameterNames() !== []
+            || ! ($parameters === [] || ($parameters === ['locale'] && config('locale.available')))
             || ltrim((string) $route->getControllerClass(), '\\') === RedirectController::class
-            || Str::is([...config('seo.sitemap.exclude', []), ...$this->excluded], $route->uri())) {
+            // laravel-locale's GET / always redirects to /{locale}.
+            || $route->getName() === 'locale.root'
+            || $this->excluded($route->uri())) {
             return false;
         }
 
@@ -177,6 +231,17 @@ class SitemapManager
         }
 
         return true;
+    }
+
+    /**
+     * Exclude patterns match the URI, and for {locale}/... routes also the URI
+     * without that prefix, so "admin*" leaves out "{locale}/admin" too.
+     */
+    protected function excluded(string $uri): bool
+    {
+        $patterns = [...config('seo.sitemap.exclude', []), ...$this->excluded];
+
+        return Str::is($patterns, $uri) || (str_starts_with($uri, '{locale}/') && Str::is($patterns, Str::after($uri, '{locale}/')));
     }
 
     /**

@@ -16,7 +16,7 @@ it('serves a urlset', function () {
     $response->assertOk();
     expect($response->headers->get('Content-Type'))->toContain('application/xml')
         ->and($response->getContent())
-        ->toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
+        ->toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">')
         ->toContain('<loc>https://kampus.test/tentang</loc>')
         ->toContain('<lastmod>2026-01-02T03:04:05+00:00</lastmod>')
         ->not->toContain('<priority>')

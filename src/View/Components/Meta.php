@@ -3,8 +3,10 @@
 namespace Rozakkia\Seo\View\Components;
 
 use Illuminate\Contracts\View\View;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Str;
 use Illuminate\View\Component;
+use Rozakkia\Seo\Support\Alternates;
 
 /**
  * Renders title, description, canonical, robots, Open Graph and Twitter tags.
@@ -31,7 +33,18 @@ class Meta extends Component
             ? 'noindex, nofollow'
             : $this->valueFor('robots', config('seo.robots'));
 
+        $route = request()->route();
+        $alternates = $route instanceof Route ? Alternates::forRoute($route, $route->parameters()) : [];
+        $ogLocale = str_replace('-', '_', app()->getLocale());
+
         return view('seo::meta', [
+            'alternates' => $alternates,
+            'ogLocaleAlternates' => collect(array_keys($alternates))
+                ->reject(fn (string $code): bool => $code === 'x-default')
+                ->map(fn (string $code): string => str_replace('-', '_', $code))
+                ->reject(fn (string $code): bool => $code === $ogLocale)
+                ->values()
+                ->all(),
             'documentTitle' => $page && $page !== $default ? $page.config('seo.title_separator').$default : $default,
             'ogTitle' => $page ?: $default,
             'metaDescription' => $this->valueFor('description', config('seo.description')),
@@ -40,7 +53,7 @@ class Meta extends Component
             'metaRobots' => $robots,
             'ogType' => $this->valueFor('type', 'website'),
             'siteName' => config('app.name'),
-            'ogLocale' => str_replace('-', '_', app()->getLocale()),
+            'ogLocale' => $ogLocale,
             'twitterSite' => config('seo.twitter_site'),
         ]);
     }

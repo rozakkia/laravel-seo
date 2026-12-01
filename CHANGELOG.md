@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0
+
+- `<x-seo::meta />` renders `hreflang` alternates (with `x-default`) and `og:locale:alternate` on routes with a `{locale}` parameter, for the locales in `config('locale.available')`.
+- The sitemap lists `{locale}`-only routes once per locale with `<xhtml:link>` alternates; `Entry` gains `$alternates`.
+- `LocalizedSitemapable` contract for models with one page per language.
+- Sitemap exclude patterns also match `{locale}/...` routes without the prefix.
+
 ## 0.1.0
 
 - `<x-seo::meta />`: title, description, canonical, robots, Open Graph and Twitter tags, read from props, then the `Seo` facade, then `config('seo.*')`.

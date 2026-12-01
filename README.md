@@ -101,3 +101,31 @@ The rendered sitemap is cached (`sitemap.cache.store`, `key`, `ttl`); saving or 
 Above `sitemap.per_file` URLs (50,000), `/sitemap.xml` becomes a sitemap index pointing to `/sitemap-1.xml`, `/sitemap-2.xml`, …
 
 Turn the route off with `sitemap.enabled = false`, and the route scan with `sitemap.routes = false`.
+
+## Multilingual pages
+
+Routes with a `{locale}` parameter (for example from `rozakkia/laravel-locale`'s `Route::localized()`) get one language version per code in `config('locale.available')`:
+
+- `<x-seo::meta />` adds `<link rel="alternate" hreflang="..">` for every language, `hreflang="x-default"` for `config('locale.default')`, and `og:locale:alternate`. Canonical stays the URL of the page itself.
+- The sitemap lists a route whose only parameter is `{locale}` once per language, each `<url>` with `<xhtml:link rel="alternate">` to every version.
+- A model with one page per language implements `LocalizedSitemapable` instead of `Sitemapable`:
+
+```php
+use Rozakkia\Seo\Contracts\LocalizedSitemapable;
+
+class Product extends Model implements LocalizedSitemapable
+{
+    public function sitemapUrls(): array
+    {
+        return collect(config('locale.available'))->keys()
+            ->mapWithKeys(fn (string $locale) => [$locale => route('products.show', ['locale' => $locale, 'product' => $this])])
+            ->all();
+    }
+}
+
+Sitemap::model(Product::class);
+```
+
+Without `config('locale.available')`, `{locale}` routes are left out and no alternates are rendered.
+
+Locale codes written with an underscore (`zh_CN`) become hreflang codes with a hyphen (`zh-CN`). `seo.sitemap.exclude` and `Sitemap::exclude()` patterns also match a `{locale}/...` route without its prefix, so `admin*` leaves out `{locale}/admin`.
