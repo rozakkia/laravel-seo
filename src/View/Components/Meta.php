@@ -34,7 +34,10 @@ class Meta extends Component
             : $this->valueFor('robots', config('seo.robots'));
 
         $route = request()->route();
-        $alternates = $route instanceof Route ? Alternates::forRoute($route, $route->parameters()) : [];
+        $urls = app('seo')->getAlternates();
+        $alternates = $urls !== null
+            ? Alternates::fromUrls($urls)
+            : ($route instanceof Route ? Alternates::forRoute($route, $route->parameters()) : []);
         $ogLocale = str_replace('-', '_', app()->getLocale());
 
         return view('seo::meta', [

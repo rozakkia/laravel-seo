@@ -140,7 +140,7 @@ class SitemapManager
                 $lastmod = $updatedAt instanceof DateTimeInterface ? $updatedAt : null;
 
                 if ($model instanceof LocalizedSitemapable) {
-                    yield from $this->localized($this->withDefault($model->sitemapUrls()), $lastmod);
+                    yield from $this->localized(Alternates::fromUrls($model->sitemapUrls()), $lastmod);
                 } else {
                     yield new Entry($model->sitemapUrl(), $lastmod);
                 }
@@ -175,21 +175,6 @@ class SitemapManager
                 yield new Entry($url, $lastmod, alternates: $alternates);
             }
         }
-    }
-
-    /**
-     * Add "x-default" pointing at the config('locale.default') version, when present.
-     *
-     * @param  array<string, string>  $urls
-     * @return array<string, string>
-     */
-    protected function withDefault(array $urls): array
-    {
-        // Locale codes use "_" (zh_CN); hreflang needs "-" (zh-CN).
-        $urls = collect($urls)->mapWithKeys(fn (string $url, string $code): array => [str_replace('_', '-', $code) => $url])->all();
-        $default = str_replace('_', '-', (string) config('locale.default'));
-
-        return isset($urls[$default]) ? [...$urls, 'x-default' => $urls[$default]] : $urls;
     }
 
     /**

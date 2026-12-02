@@ -4,6 +4,7 @@ namespace Rozakkia\Seo\Support;
 
 use Illuminate\Routing\Route;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 
 /**
  * Language versions of a route with a {locale} parameter, for hreflang tags
@@ -41,5 +42,30 @@ final class Alternates
         }
 
         return $urls;
+    }
+
+    /**
+     * Normalize locale => URL pairs into hreflang codes ("_" becomes "-") with
+     * absolute URLs (built from app.url, like the sitemap), plus "x-default"
+     * for config('locale.default') when that locale is present.
+     *
+     * @param  array<string, string>  $urls
+     * @return array<string, string>
+     */
+    public static function fromUrls(array $urls): array
+    {
+        $alternates = [];
+
+        foreach ($urls as $code => $url) {
+            $path = trim($url, '/');
+
+            $alternates[str_replace('_', '-', (string) $code)] = Str::startsWith($url, ['http://', 'https://'])
+                ? $url
+                : rtrim((string) config('app.url'), '/').($path === '' ? '' : '/'.$path);
+        }
+
+        $default = str_replace('_', '-', (string) config('locale.default'));
+
+        return isset($alternates[$default]) ? [...$alternates, 'x-default' => $alternates[$default]] : $alternates;
     }
 }

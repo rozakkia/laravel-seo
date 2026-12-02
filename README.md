@@ -126,6 +126,10 @@ class Product extends Model implements LocalizedSitemapable
 Sitemap::model(Product::class);
 ```
 
+### Per-model alternates
+
+`Seo::for($model)` accepts a `LocalizedSitemapable` model (alone or together with `HasSeo`): its `sitemapUrls()` become the `hreflang` alternates instead of the route's, so `<head>` and sitemap agree. When the active locale has no version of the page, `robots` becomes `noindex, follow`; a `robots` prop on `<x-seo::meta>` or a later `Seo::robots()` call overrides it, so leave both out on translated pages. Set alternates manually with `Seo::alternates(['en' => '/en/x', 'id' => '/id/x'])`.
+
 Without `config('locale.available')`, `{locale}` routes are left out and no alternates are rendered.
 
 Locale codes written with an underscore (`zh_CN`) become hreflang codes with a hyphen (`zh-CN`). `seo.sitemap.exclude` and `Sitemap::exclude()` patterns also match a `{locale}/...` route without its prefix, so `admin*` leaves out `{locale}/admin`.

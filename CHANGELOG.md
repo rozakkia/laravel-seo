@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- `Seo::for()` also accepts a `LocalizedSitemapable` model: its `sitemapUrls()` become the `hreflang` alternates, and a page missing in the active locale gets `robots: noindex, follow`.
+- `Seo::alternates()` sets alternates by hand; `Alternates::fromUrls()` normalizes them (shared with the sitemap).
+- `og:locale:alternate` lists only locales present in the alternates.
+
 ## 0.2.0
 
 - `<x-seo::meta />` renders `hreflang` alternates (with `x-default`) and `og:locale:alternate` on routes with a `{locale}` parameter, for the locales in `config('locale.available')`.

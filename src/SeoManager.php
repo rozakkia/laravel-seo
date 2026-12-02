@@ -3,6 +3,7 @@
 namespace Rozakkia\Seo;
 
 use Rozakkia\Seo\Contracts\HasSeo;
+use Rozakkia\Seo\Contracts\LocalizedSitemapable;
 
 /**
  * Meta values set during the current request; read by the meta component
@@ -14,6 +15,11 @@ class SeoManager
      * @var array<string, string|null>
      */
     protected array $values = [];
+
+    /**
+     * @var array<string, string>|null
+     */
+    protected ?array $alternates = null;
 
     public function title(?string $title): static
     {
@@ -46,17 +52,52 @@ class SeoManager
     }
 
     /**
-     * Fill title, description and image from a model, skipping its null values.
+     * Fill title, description and image from a HasSeo model (null values are
+     * skipped), and hreflang alternates from a LocalizedSitemapable one. A page
+     * missing in the active locale is marked "noindex, follow".
      */
-    public function for(HasSeo $model): static
+    public function for(HasSeo|LocalizedSitemapable $model): static
     {
-        foreach (['title' => $model->seoTitle(), 'description' => $model->seoDescription(), 'image' => $model->seoImage()] as $key => $value) {
-            if ($value !== null) {
-                $this->put($key, $value);
+        if ($model instanceof HasSeo) {
+            foreach (['title' => $model->seoTitle(), 'description' => $model->seoDescription(), 'image' => $model->seoImage()] as $key => $value) {
+                if ($value !== null) {
+                    $this->put($key, $value);
+                }
+            }
+        }
+
+        if ($model instanceof LocalizedSitemapable) {
+            $urls = $model->sitemapUrls();
+            $this->alternates($urls);
+
+            $codes = array_map(fn (string $code): string => str_replace('_', '-', $code), array_keys($urls));
+
+            if (! in_array(str_replace('_', '-', app()->getLocale()), $codes, true)) {
+                $this->robots('noindex, follow');
             }
         }
 
         return $this;
+    }
+
+    /**
+     * Language versions of the current page, locale => URL, rendered as hreflang.
+     *
+     * @param  array<string, string>  $urls
+     */
+    public function alternates(array $urls): static
+    {
+        $this->alternates = $urls;
+
+        return $this;
+    }
+
+    /**
+     * @return array<string, string>|null
+     */
+    public function getAlternates(): ?array
+    {
+        return $this->alternates;
     }
 
     public function get(string $key): mixed
