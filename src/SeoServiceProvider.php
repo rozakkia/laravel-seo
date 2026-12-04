@@ -5,6 +5,7 @@ namespace Rozakkia\Seo;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Rozakkia\Seo\Http\RobotsController;
 use Rozakkia\Seo\Http\SitemapController;
 use Rozakkia\Seo\Sitemap\SitemapManager;
 
@@ -29,7 +30,7 @@ class SeoServiceProvider extends ServiceProvider
     }
 
     /**
-     * Register the views, the seo:: component namespace, the sitemap routes, and publishables.
+     * Register the views, the seo:: component namespace, the sitemap and robots.txt routes, and publishables.
      */
     public function boot(): void
     {
@@ -39,6 +40,10 @@ class SeoServiceProvider extends ServiceProvider
         if (config('seo.sitemap.enabled')) {
             Route::get('sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
             Route::get('sitemap-{page}.xml', [SitemapController::class, 'page'])->whereNumber('page')->name('sitemap.page');
+        }
+
+        if (config('seo.robots_txt.enabled')) {
+            Route::get('robots.txt', RobotsController::class)->name('robots');
         }
 
         if ($this->app->runningInConsole()) {

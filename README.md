@@ -2,7 +2,7 @@
 
 Ready-made meta tags and an automatic, customizable sitemap for Laravel. Depends on `illuminate/*` only.
 
-The package never adds tags to a page by itself: meta appears only where you place the component. The one thing it registers on its own is `GET /sitemap.xml`, which you can turn off.
+The package never adds tags to a page by itself: meta appears only where you place the component. The only things it registers on its own are `GET /sitemap.xml` and `GET /robots.txt`, which you can turn off.
 
 ## Installation
 
@@ -23,10 +23,15 @@ Set `APP_URL` correctly: canonical, `og:url`, `og:image` and sitemap URLs are ab
 | `image` | `null` | Share image URL or path, made absolute |
 | `twitter_site` | `null` | e.g. `'@campus'` |
 | `robots` | `'index, follow'` | |
-| `noindex_non_production` | `true` | Outside production, robots becomes `noindex, nofollow` |
+| `noindex_non_production` | `true` | Outside production, robots becomes `noindex, nofollow` (and `robots.txt` disallows everything) |
+| `canonical_query` | `['page' => '1']` | Query parameters kept in canonical/hreflang URLs, name => value treated as absent |
+| `robots_txt.enabled` | `true` | Registers `GET /robots.txt` |
+| `robots_txt.disallow` | `[]` | Paths crawlers should skip, e.g. `['/dashboard']` |
 | `sitemap.*` | | See [Sitemap](#sitemap) |
 
 Values are read from `config()` at render time, so anything that changes config at runtime applies immediately.
+
+`title`, `description` and `image` may be given per locale, e.g. `'description' => ['en' => 'Best campus', 'id' => 'Kampus terbaik']`. The active locale's value is used; a locale without one renders no description and the `app.name` title, never text in another language.
 
 ## Meta tags
 
@@ -40,7 +45,9 @@ Place the component in the `<head>` of your public layout. It renders the `<titl
 
 Each value comes from the prop first, then the `Seo` facade, then config. Empty values are not rendered.
 
-Props: `title`, `description`, `image`, `canonical` (defaults to the current URL without its query string), `robots`, `type` (default `website`).
+Props: `title`, `description`, `image`, `canonical`, `robots`, `type` (default `website`).
+
+The canonical defaults to the current URL with only the query parameters in `seo.canonical_query`: `/products?page=2` is its own canonical (as Google recommends for pagination), while `?page=1`, filters, sorting and search (`?color=red&sort=price`) are dropped so they do not create duplicates. `hreflang` URLs keep the same parameters. A `canonical` prop or `Seo::canonical()` wins.
 
 ### From a controller or Livewire component
 
@@ -66,6 +73,65 @@ Seo::for($post);
 ```
 
 The state is scoped to the request, so it never leaks into the next one under Octane or queue workers.
+
+## Structured data (JSON-LD)
+
+Add schema.org nodes during the request; `<x-seo::meta />` renders them as one `<script type="application/ld+json">` with an `@graph`. Null values are dropped and the JSON is escaped so data cannot close the `<script>`. Without nodes nothing is rendered.
+
+```php
+Seo::schema(['@type' => 'Organization', 'name' => config('app.name'), 'url' => url('/'), 'logo' => url('/logo.png')]);
+
+Seo::breadcrumbs([
+    ['name' => 'Home', 'url' => '/'],
+    ['name' => 'Chairs', 'url' => '/chairs'],
+    ['name' => 'Oak chair'], // current page: no URL
+]);
+```
+
+A model can provide its own nodes, read by `Seo::for()`:
+
+```php
+use Rozakkia\Seo\Contracts\HasStructuredData;
+
+class Product extends Model implements HasStructuredData
+{
+    public function structuredData(): array
+    {
+        return [
+            '@type' => 'Product',
+            'name' => $this->name,
+            'image' => $this->image_url,
+            'sku' => $this->sku,
+            'offers' => [
+                '@type' => 'Offer',
+                'url' => route('products.show', $this),
+                'price' => $this->price,
+                'priceCurrency' => 'IDR',
+                'availability' => $this->stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            ],
+        ];
+    }
+}
+
+Seo::for($product);
+```
+
+Texts follow whatever locale the model returns (e.g. `HasTranslations` attributes in the active locale). Check pages with Google's [Rich Results Test](https://search.google.com/test/rich-results).
+
+## robots.txt
+
+`GET /robots.txt` returns, in production:
+
+```
+User-agent: *
+Disallow: /dashboard
+
+Sitemap: https://example.com/sitemap.xml
+```
+
+with one `Disallow` line per `robots_txt.disallow` path (an empty `Disallow:` when none), and the `Sitemap:` line built from `app.url` while the sitemap is enabled. Outside production, with `noindex_non_production` on, it is `Disallow: /`.
+
+Web servers serve a `public/robots.txt` file before Laravel: delete Laravel's stock file for the route to answer. Turn the route off with `robots_txt.enabled = false`.
 
 ## Sitemap
 
@@ -128,7 +194,7 @@ Sitemap::model(Product::class);
 
 ### Per-model alternates
 
-`Seo::for($model)` accepts a `LocalizedSitemapable` model (alone or together with `HasSeo`): its `sitemapUrls()` become the `hreflang` alternates instead of the route's, so `<head>` and sitemap agree. When the active locale has no version of the page, `robots` becomes `noindex, follow`; a `robots` prop on `<x-seo::meta>` or a later `Seo::robots()` call overrides it, so leave both out on translated pages. Set alternates manually with `Seo::alternates(['en' => '/en/x', 'id' => '/id/x'])`.
+`Seo::for($model)` accepts a `LocalizedSitemapable` model (alone or together with `HasSeo`): its `sitemapUrls()` become the `hreflang` alternates instead of the route's, so `<head>` and sitemap agree. When the active locale has no version of the page, `robots` becomes `noindex`, whatever `robots` prop or `Seo::robots()` value is set (its other directives, such as `max-image-preview`, are kept). Set alternates manually with `Seo::alternates(['en' => '/en/x', 'id' => '/id/x'])`; relative URLs there are made absolute from the request host, like the canonical (the sitemap uses `app.url`).
 
 Without `config('locale.available')`, `{locale}` routes are left out and no alternates are rendered.
 

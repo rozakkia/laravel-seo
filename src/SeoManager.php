@@ -3,6 +3,7 @@
 namespace Rozakkia\Seo;
 
 use Rozakkia\Seo\Contracts\HasSeo;
+use Rozakkia\Seo\Contracts\HasStructuredData;
 use Rozakkia\Seo\Contracts\LocalizedSitemapable;
 
 /**
@@ -20,6 +21,18 @@ class SeoManager
      * @var array<string, string>|null
      */
     protected ?array $alternates = null;
+
+    /**
+     * Whether the page has no version in the active locale (set by for()).
+     */
+    protected bool $untranslated = false;
+
+    /**
+     * schema.org nodes rendered as one JSON-LD @graph.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    protected array $schema = [];
 
     public function title(?string $title): static
     {
@@ -53,10 +66,11 @@ class SeoManager
 
     /**
      * Fill title, description and image from a HasSeo model (null values are
-     * skipped), and hreflang alternates from a LocalizedSitemapable one. A page
-     * missing in the active locale is marked "noindex, follow".
+     * skipped), hreflang alternates from a LocalizedSitemapable one, and JSON-LD
+     * nodes from a HasStructuredData one. A page missing in the active locale is
+     * marked noindex, whatever robots value is set.
      */
-    public function for(HasSeo|LocalizedSitemapable $model): static
+    public function for(HasSeo|LocalizedSitemapable|HasStructuredData $model): static
     {
         if ($model instanceof HasSeo) {
             foreach (['title' => $model->seoTitle(), 'description' => $model->seoDescription(), 'image' => $model->seoImage()] as $key => $value) {
@@ -72,12 +86,67 @@ class SeoManager
 
             $codes = array_map(fn (string $code): string => str_replace('_', '-', $code), array_keys($urls));
 
-            if (! in_array(str_replace('_', '-', app()->getLocale()), $codes, true)) {
-                $this->robots('noindex, follow');
+            $this->untranslated = ! in_array(str_replace('_', '-', app()->getLocale()), $codes, true);
+        }
+
+        if ($model instanceof HasStructuredData) {
+            $data = $model->structuredData();
+
+            foreach (array_is_list($data) ? $data : [$data] as $node) {
+                $this->schema($node);
             }
         }
 
         return $this;
+    }
+
+    public function isUntranslated(): bool
+    {
+        return $this->untranslated;
+    }
+
+    /**
+     * Add a schema.org node (without "@context"); null values are dropped.
+     *
+     * @param  array<string, mixed>  $node
+     */
+    public function schema(array $node): static
+    {
+        $this->schema[] = array_filter($node, fn (mixed $value): bool => $value !== null);
+
+        return $this;
+    }
+
+    /**
+     * Add a BreadcrumbList node. Items are in order, the current page last;
+     * an item without a URL (usually the current page) is listed without one.
+     *
+     * @param  array<int, array{name: string, url?: string|null}>  $items
+     */
+    public function breadcrumbs(array $items): static
+    {
+        $elements = [];
+
+        foreach (array_values($items) as $index => $item) {
+            $url = $item['url'] ?? null;
+
+            $elements[] = array_filter([
+                '@type' => 'ListItem',
+                'position' => $index + 1,
+                'name' => $item['name'],
+                'item' => blank($url) ? null : url($url),
+            ], fn (mixed $value): bool => $value !== null);
+        }
+
+        return $elements === [] ? $this : $this->schema(['@type' => 'BreadcrumbList', 'itemListElement' => $elements]);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getSchema(): array
+    {
+        return $this->schema;
     }
 
     /**

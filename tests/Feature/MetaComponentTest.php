@@ -75,10 +75,60 @@ it('makes the image absolute and switches the twitter card', function () {
         ->toContain('<meta name="twitter:site" content="@kampus">');
 });
 
-it('uses the current url without query as canonical', function () {
+it('keeps the page number in the canonical', function () {
     expect(meta())
-        ->toContain('<link rel="canonical" href="https://kampus.test/berita">')
-        ->toContain('<meta property="og:url" content="https://kampus.test/berita">');
+        ->toContain('<link rel="canonical" href="https://kampus.test/berita?page=2">')
+        ->toContain('<meta property="og:url" content="https://kampus.test/berita?page=2">');
+});
+
+/**
+ * Render the meta component on https://kampus.test/berita with the given query string.
+ */
+function metaWithQuery(string $query, string $blade = '<x-seo::meta />'): string
+{
+    Route::get('berita', fn () => Blade::render($blade));
+
+    return test()->get('https://kampus.test/berita?'.$query)->getContent();
+}
+
+it('drops filters, sorting and page 1 from the canonical', function (string $query, string $canonical) {
+    expect(metaWithQuery($query))->toContain('<link rel="canonical" href="'.$canonical.'">');
+})->with([
+    'filter' => ['color=red&sort=price', 'https://kampus.test/berita'],
+    'first page' => ['page=1', 'https://kampus.test/berita'],
+    'filter on page 3' => ['search=kursi&page=3', 'https://kampus.test/berita?page=3'],
+    'array page' => ['page[]=2', 'https://kampus.test/berita'],
+]);
+
+it('follows the configured canonical query parameters', function () {
+    config(['seo.canonical_query' => []]);
+
+    expect(metaWithQuery('page=2'))->toContain('<link rel="canonical" href="https://kampus.test/berita">');
+});
+
+it('prefers an explicit canonical over the page number', function () {
+    expect(metaWithQuery('page=2', '<x-seo::meta canonical="/semua-berita" />'))
+        ->toContain('<link rel="canonical" href="https://kampus.test/semua-berita">');
+});
+
+it('resolves per-locale config values to the active locale', function () {
+    config([
+        'seo.title' => ['id' => 'Kampus ID', 'en' => 'Campus EN'],
+        'seo.description' => ['id' => 'Deskripsi'],
+    ]);
+    app()->setLocale('en');
+
+    expect(meta())
+        ->toContain('<title>Campus EN</title>')
+        ->not->toContain('Deskripsi')
+        ->not->toContain('name="description"');
+});
+
+it('falls back to app.name for a locale without a title', function () {
+    config(['seo.title' => ['id' => 'Kampus ID']]);
+    app()->setLocale('en');
+
+    expect(meta())->toContain('<title>Kampus</title>');
 });
 
 it('maps the locale', function () {

@@ -27,7 +27,7 @@ function localizedMeta(string $uri, string $path): string
 }
 
 it('renders hreflang for every locale', function () {
-    expect(localizedMeta('{locale}/berita', 'en/berita?page=2'))
+    expect(localizedMeta('{locale}/berita', 'en/berita?sort=baru'))
         ->toContain('<link rel="alternate" hreflang="en" href="https://kampus.test/en/berita">')
         ->toContain('<link rel="alternate" hreflang="id" href="https://kampus.test/id/berita">')
         ->toContain('<link rel="alternate" hreflang="x-default" href="https://kampus.test/id/berita">');
@@ -65,4 +65,11 @@ it('leaves route defaults out of alternate urls', function () {
 
     expect(test()->get('https://kampus.test/en/berita')->getContent())
         ->toContain('hreflang="id" href="https://kampus.test/id/berita">');
+});
+
+it('keeps the page number in hreflang like the canonical', function () {
+    expect(localizedMeta('{locale}/berita', 'en/berita?page=2&sort=baru'))
+        ->toContain('<link rel="canonical" href="https://kampus.test/en/berita?page=2">')
+        ->toContain('hreflang="id" href="https://kampus.test/id/berita?page=2"')
+        ->toContain('hreflang="x-default" href="https://kampus.test/id/berita?page=2"');
 });

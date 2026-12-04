@@ -2,6 +2,9 @@
 
 return [
 
+    // title, description and image may also be given per locale: ['en' => '...', 'id' => '...'].
+    // A locale without a value renders no description (and the app.name title), never another language's text.
+
     // Default title; null falls back to config('app.name').
     'title' => null,
 
@@ -21,6 +24,18 @@ return [
     // Outside production, robots is forced to "noindex, nofollow".
     'noindex_non_production' => true,
 
+    // Query parameters kept in the canonical and hreflang URLs, name => value treated as absent
+    // (?page=1 is the page itself). Every other parameter (filters, sorting, search) is dropped.
+    'canonical_query' => ['page' => '1'],
+
+    'robots_txt' => [
+        // Registers GET /robots.txt. A public/robots.txt file is served before it: delete that file.
+        'enabled' => true,
+
+        // Paths crawlers should skip in production, e.g. ['/dashboard', '/search'].
+        'disallow' => [],
+    ],
+
     'sitemap' => [
         // Registers GET /sitemap.xml.
         'enabled' => true,
@@ -29,7 +44,7 @@ return [
         'routes' => true,
 
         // URI patterns (Str::is) never listed.
-        'exclude' => ['up', 'livewire*', '.well-known*', 'storage*', 'sanctum*', 'sitemap*'],
+        'exclude' => ['up', 'livewire*', '.well-known*', 'storage*', 'sanctum*', 'sitemap*', 'robots.txt'],
 
         // Only routes using one of these middleware are listed; [] lists any route.
         // "web" keeps out package asset routes (JS, CSS, debug tools) that skip sessions.

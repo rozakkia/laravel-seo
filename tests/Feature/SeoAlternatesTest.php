@@ -1,10 +1,13 @@
 <?php
 
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 use Rozakkia\Seo\Facades\Seo;
-use Rozakkia\Seo\Support\Alternates;
+use Rozakkia\Seo\Facades\Sitemap;
 use Rozakkia\Seo\Tests\Fixtures\LocalizedPage;
+use Rozakkia\Seo\Tests\Fixtures\Product;
 
 beforeEach(function () {
     config([
@@ -63,11 +66,42 @@ it('accepts manual alternates', function () {
         ->toContain('hreflang="id" href="https://kampus.test/id/x"');
 });
 
-it('matches the sitemap for the same model', function () {
-    $page = new LocalizedPage(['en' => '/en/news/a', 'id' => '/id/berita/a']);
-    $head = headFor('en', fn () => Seo::for($page));
+it('keeps noindex on an untranslated page whatever robots is set', function (Closure $before, string $robots) {
+    $page = new LocalizedPage(['id' => '/id/berita/a']);
 
+    Route::get('{locale}/berita', function () use ($page, $before) {
+        app()->setLocale('en');
+        Seo::for($page);
+        $before();
+
+        return Blade::render('<x-seo::meta robots="index, follow, max-image-preview:large" />');
+    });
+
+    expect(test()->get('https://kampus.test/en/berita')->getContent())->toContain('<meta name="robots" content="'.$robots.'">');
+})->with([
+    'prop' => [fn () => null, 'noindex, follow, max-image-preview:large'],
+    'later Seo::robots()' => [fn () => Seo::robots('index, nofollow'), 'noindex, follow, max-image-preview:large'],
+]);
+
+it('builds relative alternates from the request host like the canonical', function () {
+    config(['app.url' => 'https://other.test']);
+
+    expect(headFor('en', fn () => Seo::alternates(['en' => '/en/x', 'id' => '/id/x'])))
+        ->toContain('hreflang="id" href="https://kampus.test/id/x"');
+});
+
+it('matches the sitemap entry of the same model', function () {
+    Schema::create('products', function (Blueprint $table) {
+        $table->id();
+    });
+    $product = Product::create();
+    Sitemap::model(Product::class);
+
+    $head = headFor('en', fn () => Seo::for($product));
     preg_match_all('/hreflang="([^"]+)" href="([^"]+)"/', $head, $matches);
 
-    expect(array_combine($matches[1], $matches[2]))->toBe(Alternates::fromUrls($page->sitemapUrls()));
+    $entry = collect(Sitemap::entries())->firstWhere('url', "https://kampus.test/products/{$product->id}");
+
+    expect($entry)->not->toBeNull()
+        ->and(array_combine($matches[1], $matches[2]))->toBe($entry->alternates);
 });

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Canonical and `hreflang` URLs keep the query parameters in `seo.canonical_query` (default `['page' => '1']`): `?page=2` is its own canonical, `?page=1`, filters, sorting and search are dropped. **Changed:** canonical of a `?page=N` page was the bare URL.
+- `GET /robots.txt` (`seo.robots_txt.enabled`, `seo.robots_txt.disallow`): `Disallow` paths and a `Sitemap:` line from `app.url` in production, `Disallow: /` outside production when `seo.noindex_non_production` is on. A `public/robots.txt` file is served first.
+- JSON-LD: `Seo::schema()`, `Seo::breadcrumbs()` and the `HasStructuredData` contract (read by `Seo::for()`) render one `<script type="application/ld+json">` `@graph`; nothing is rendered without nodes.
+- `seo.title`, `seo.description` and `seo.image` accept one value per locale (`['en' => ..., 'id' => ...]`); a locale without a value gets no description and the `app.name` title.
+- **Changed:** `noindex` from `Seo::for()` on an untranslated page now wins over a `robots` prop or a later `Seo::robots()` (other directives are kept).
+- Relative URLs given to `Seo::alternates()` / `sitemapUrls()` are made absolute from the request host in `<head>`, like the canonical (the sitemap still uses `app.url`).
+
 ## 0.3.0
 
 - `Seo::for()` also accepts a `LocalizedSitemapable` model: its `sitemapUrls()` become the `hreflang` alternates, and a page missing in the active locale gets `robots: noindex, follow`.

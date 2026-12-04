@@ -34,3 +34,6 @@
 @if ($metaImage)
 <meta name="twitter:image" content="{{ $metaImage }}">
 @endif
+@if ($jsonLd)
+<script type="application/ld+json">{!! $jsonLd !!}</script>
+@endif
