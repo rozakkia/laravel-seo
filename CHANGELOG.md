@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 - 2026-12-04
 
 - Canonical and `hreflang` URLs keep the query parameters in `seo.canonical_query` (default `['page' => '1']`): `?page=2` is its own canonical, `?page=1`, filters, sorting and search are dropped. **Changed:** canonical of a `?page=N` page was the bare URL.
 - `GET /robots.txt` (`seo.robots_txt.enabled`, `seo.robots_txt.disallow`): `Disallow` paths and a `Sitemap:` line from `app.url` in production, `Disallow: /` outside production when `seo.noindex_non_production` is on. A `public/robots.txt` file is served first.
