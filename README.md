@@ -199,3 +199,7 @@ Sitemap::model(Product::class);
 Without `config('locale.available')`, `{locale}` routes are left out and no alternates are rendered.
 
 Locale codes written with an underscore (`zh_CN`) become hreflang codes with a hyphen (`zh-CN`). `seo.sitemap.exclude` and `Sitemap::exclude()` patterns also match a `{locale}/...` route without its prefix, so `admin*` leaves out `{locale}/admin`.
+
+## Versioning
+
+While on 0.x, a minor release (`0.2` → `0.3`) may be breaking; a patch release (`0.3.0` → `0.3.1`) never is. Every release gets a `CHANGELOG.md` entry, and every breaking release gets a section in `UPGRADE.md`. Tags are never moved or deleted once created: a fix after a release ships as a new patch release (`0.3.1`) with its own `CHANGELOG.md` entry, so a `composer.lock` that pins a tag keeps getting the same code.
