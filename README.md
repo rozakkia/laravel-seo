@@ -4,10 +4,23 @@ Ready-made meta tags and an automatic, customizable sitemap for Laravel. Depends
 
 The package never adds tags to a page by itself: meta appears only where you place the component. The only things it registers on its own are `GET /sitemap.xml` and `GET /robots.txt`, which you can turn off.
 
+## Requirements
+
+- PHP `^8.3`
+- Laravel `^11.0 | ^12.0 | ^13.0`
+
 ## Installation
 
+Not published on Packagist — add the repository first:
+
+```json
+"repositories": [
+    {"type": "vcs", "url": "git@github.com:rozakkia/laravel-seo.git"}
+]
+```
+
 ```bash
-composer require rozakkia/laravel-seo
+composer require rozakkia/laravel-seo:^0.4
 php artisan vendor:publish --tag=seo-config   # optional
 ```
 
