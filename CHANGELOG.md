@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- README: added Requirements (PHP, Laravel) and the repository entry, and the install command requires ^0.4. Documentation only; no code changes.
+
 ## 0.4.0 - 2026-12-04
 
 - Canonical and `hreflang` URLs keep the query parameters in `seo.canonical_query` (default `['page' => '1']`): `?page=2` is its own canonical, `?page=1`, filters, sorting and search are dropped. **Changed:** canonical of a `?page=N` page was the bare URL.
