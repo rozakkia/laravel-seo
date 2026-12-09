@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 - 2026-12-09
 
 - README: added Requirements (PHP, Laravel) and the repository entry, and the install command requires ^0.4. Documentation only; no code changes.
 
