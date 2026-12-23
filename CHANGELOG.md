@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.2 - 2026-12-23
 
 - `/robots.txt` without excluded paths no longer ends its `Disallow:` line with a space.
 
