@@ -21,7 +21,7 @@ class RobotsController
             $paths = (array) config('seo.robots_txt.disallow', []);
 
             foreach ($paths === [] ? [''] : $paths as $path) {
-                $lines[] = 'Disallow: '.$path;
+                $lines[] = rtrim('Disallow: '.$path);
             }
 
             if (config('seo.sitemap.enabled')) {
